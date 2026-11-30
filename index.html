@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>春風駅 / Harukaze Station — 3D Diorama</title>
+  <style>
+    :root {
+      --bg-day-top: #a8dcff;
+      --bg-day-mid: #dff3ff;
+      --bg-day-bot: #ffe7ef;
+      --bg-night-top: #070b1c;
+      --bg-night-mid: #131c38;
+      --bg-night-bot: #22294a;
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.85);
+      --glass-text: #1f2d3d;
+      --glass-sub: #54667a;
+      --accent: #ef6c92;
+      --accent-active: #d94b78;
+    }
+
+    body.night {
+      --glass-bg: rgba(18, 25, 46, 0.74);
+      --glass-border: rgba(120, 150, 220, 0.28);
+      --glass-text: #f0f4ff;
+      --glass-sub: #9fb0d6;
+      --accent: #ff7aa2;
+      --accent-active: #ff5788;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: linear-gradient(180deg, var(--bg-day-top) 0%, var(--bg-day-mid) 58%, var(--bg-day-bot) 100%);
+      transition: background 0.8s ease;
+    }
+
+    body.night {
+      background: linear-gradient(180deg, var(--bg-night-top) 0%, var(--bg-night-mid) 60%, var(--bg-night-bot) 100%);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 22px 26px;
+      z-index: 10;
+    }
+
+    .bottom-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .title-card {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 12px 18px;
+      box-shadow: 0 10px 30px rgba(15, 28, 46, 0.12);
+      transition: background 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+    }
+
+    .title-card h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--glass-text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.25;
+    }
+
+    .title-card h1 .badge {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .title-card p {
+      margin-top: 3px;
+      font-size: 0.78rem;
+      color: var(--glass-sub);
+      font-weight: 500;
+    }
+
+    .toolbar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 10px 30px rgba(15, 28, 46, 0.12);
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.45);
+      color: var(--glass-text);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    body.night .tool-btn {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .tool-btn:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.75);
+      border-color: var(--glass-border);
+    }
+
+    body.night .tool-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .tool-btn:active {
+      transform: translateY(0);
+    }
+
+    .tool-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(239, 108, 146, 0.35);
+    }
+
+    .tool-btn .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.85;
+    }
+
+    @media (max-width: 640px) {
+      .ui-layer {
+        padding: 14px;
+      }
+      .bottom-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .title-card {
+        padding: 10px 14px;
+      }
+      .title-card h1 {
+        font-size: 1.02rem;
+      }
+      .title-card p {
+        font-size: 0.72rem;
+      }
+      .toolbar {
+        justify-content: space-between;
+      }
+      .tool-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 9px 10px;
+        font-size: 0.76rem;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="ui-layer">
+    <div class="bottom-bar">
+      <div class="title-card">
+        <h1><span class="badge"></span>春風駅 / Harukaze Station</h1>
+        <p>Rural Spring Railway Diorama • Drag to orbit, scroll to zoom</p>
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="Diorama Controls">
+        <button id="btn-mode" class="tool-btn" type="button" title="Toggle Day / Night">
+          <span id="mode-icon">☀️</span>
+          <span id="mode-label">Day</span>
+        </button>
+        <button id="btn-orbit" class="tool-btn active" type="button" title="Toggle Auto-Orbit">
+          <span class="dot"></span>
+          <span id="orbit-label">Orbit: On</span>
+        </button>
+        <button id="btn-train" class="tool-btn" type="button" title="Call the next commuter train">
+          <span>🚃</span>
+          <span id="train-label">Train</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+    import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+    // =========================================================================
+    // 1. SEEDED RANDOM (Mulberry32) — deterministic scene on every load
+    // =========================================================================
+    function createSeededRandom(seed = 20260405) {
+      let s = seed >>> 0;
+      return function rand() {
+        s += 0x6D2B79F5;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const rand = createSeededRandom(19890412);
+    const randRange = (min, max) => min + rand() * (max - min);
+
+    // =========================================================================
+    // 2. PREFERS-REDUCED-MOTION CHECK
+    // =========================================================================
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let prefersReducedMotion = reducedMotionQuery.matches;
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, CAMERA, RENDERER, OUTLINE EFFECT
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(
+      36,
+      window.innerWidth / window.innerHeight,
+      0.5,
+      160
+    );
+    camera.position.set(0, 13.5, 25.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.localClippingEnabled = true;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const effect = new OutlineEffect(renderer, {
+      defaultThickness: 0.0028,
+      defaultColor: [0.14, 0.12, 0.16],
+      defaultAlpha: 0.9,
+      defaultKeepAlive: true
+    });
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.3, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minPolarAngle = Math.PI * 0.1;
+    controls.minDistance = 9;
+    controls.maxDistance = 44;
+    controls.autoRotate = !prefersReducedMotion;
+    controls.autoRotateSpeed = 0.42;
+
+    // =========================================================================
+    // 4. 3-STEP TOON GRADIENT MAP & PROCEDURAL CANVAS TEXTURES
+    // =========================================================================
+    function createToonGradientMap() {
+      const data = new Uint8Array([105, 185, 255]);
+      const tex = new THREE.DataTexture(data, 3, 1, THREE.RedFormat);
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+    const gradientMap = createToonGradientMap();
+
+    // Grass top texture with road, tactile/gravel hints, vegetable soil & fallen sakura petals
+    function createGrassTopTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      const texRand = createSeededRandom(778899);
+
+      // Base spring meadow green
+      ctx.fillStyle = '#7ad164';
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Soft organic grass patches
+      for (let i = 0; i < 420; i++) {
+        const x = texRand() * 1024;
+        const y = texRand() * 512;
+        const r = 10 + texRand() * 36;
+        ctx.fillStyle = texRand() > 0.48 ? 'rgba(104, 196, 84, 0.36)' : 'rgba(148, 224, 112, 0.34)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      //Tiny grass blades
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = texRand() > 0.5 ? 'rgba(85, 172, 68, 0.45)' : 'rgba(166, 235, 125, 0.45)';
+        ctx.fillRect(texRand() * 1024, texRand() * 512, 2, 5);
+      }
+
+      // Gravel track bed strip along z = -0.3 (centered around v = (-0.3 + 5.5)/11 = 0.472)
+      const trackY = ((-0.3 + 5.5) / 11) * 512;
+      ctx.fillStyle = '#a49b91';
+      ctx.fillRect(0, trackY - 26, 1024, 52);
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillStyle = texRand() > 0.5 ? '#8c8379' : '#beb5ab';
+        ctx.fillRect(texRand() * 1024, trackY - 25 + texRand() * 50, 3, 3);
+      }
+
+      // Footpath to station building (x from -6.2 to -1.5, z from -3.5 to 5.5)
+      const pathX = ((-3.6 + 10) / 20) * 1024;
+      const pathY = ((1.8 + 5.5) / 11) * 512;
+      ctx.fillStyle = '#dfd5c3';
+      ctx.fillRect(pathX - 58, pathY, 116, 220);
+
+      // Fallen cherry blossom petals around sakura tree positions on the block
+      // World coords: x in [-10, 10], z in [-5.5, 5.5]
+      const treeSpots = [
+        [-6.6, -2.9], [-4.8, -3.5], [0.8, -3.2], [5.8, -3.0],
+        [-7.2, 3.2], [-0.4, 3.6], [6.2, 2.9], [7.6, 1.4], [-5.6, 1.4]
+      ];
+      treeSpots.forEach(([wx, wz]) => {
+        const cx = ((wx + 10) / 20) * 1024;
+        const cy = ((wz + 5.5) / 11) * 512;
+        for (let p = 0; p < 95; p++) {
+          const angle = texRand() * Math.PI * 2;
+          const dist = Math.pow(texRand(), 0.7) * 56;
+          const px = cx + Math.cos(angle) * dist;
+          const py = cy + Math.sin(angle) * dist * 0.85;
+          ctx.fillStyle = texRand() > 0.35 ? '#ffb7d2' : '#ffdbe9';
+          ctx.beginPath();
+          ctx.ellipse(px, py, 3.2, 2.0, texRand() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Road texture with white edge lines, dashed center line, stop line, and "止まれ" (TOMARE)
+    function createRoadTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#4d525d';
+      ctx.fillRect(0, 0, 256, 1024);
+
+      // Subtle asphalt noise
+      const r = createSeededRandom(31415);
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
+        ctx.fillRect(r() * 256, r() * 1024, 3, 3);
+      }
+
+      // White side lines
+      ctx.fillStyle = '#f4f6f8';
+      ctx.fillRect(14, 0, 8, 1024);
+      ctx.fillRect(234, 0, 8, 1024);
+
+      // Center dashed line (skipping the track crossing around y = 472)
+      ctx.fillStyle = '#f4f6f8';
+      for (let y = 20; y < 1000; y += 68) {
+        if (y > 370 && y < 560) continue;
+        ctx.fillRect(124, y, 8, 38);
+      }
+
+      // Stop lines before the crossing (north & south approaches)
+      // Track is around y = 474.
+      // South approach (vehicles moving north, i.e., bottom to top on left lane x: 18..120)
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(22, 575, 98, 12);
+
+      // North approach (vehicles moving south, i.e., top to bottom on right lane x: 136..234)
+      ctx.fillRect(136, 365, 98, 12);
+
+      // "止まれ" text on south approach (left lane, upright for approaching traffic)
+      ctx.save();
+      ctx.translate(71, 635);
+      ctx.scale(1, 1.35);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px "Hiragino Sans", "Yu Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('止まれ', 0, 0);
+      ctx.restore();
+
+      // "止まれ" text on north approach (right lane, rotated 180 deg)
+      ctx.save();
+      ctx.translate(185, 305);
+      ctx.rotate(Math.PI);
+      ctx.scale(1, 1.35);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px "Hiragino Sans", "Yu Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('止まれ', 0, 0);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Station building sign: "春風駅"
+    function createStationBuildingSignTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+
+      // Warm wooden board frame
+      ctx.fillStyle = '#5c3a24';
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.fillStyle = '#fdfaf2';
+      ctx.fillRect(14, 14, 484, 132);
+
+      // Subtle inner border
+      ctx.strokeStyle = '#2d6e6e';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(22, 22, 468, 116);
+
+      ctx.fillStyle = '#1f2933';
+      ctx.font = 'bold 82px "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('春 風 駅', 256, 82);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Platform station name board: はるかぜ / Harukaze with neighbouring stations
+    function createStationNameBoardTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 320;
+      const ctx = canvas.getContext('2d');
+
+      // White board background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 640, 320);
+
+      // Outer navy frame
+      ctx.strokeStyle = '#1f3b64';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 6, 628, 308);
+
+      // Horizontal color band (Sakura pink / local line teal)
+      ctx.fillStyle = '#2b8a78';
+      ctx.fillRect(12, 198, 616, 48);
+      ctx.fillStyle = '#f26b92';
+      ctx.fillRect(12, 186, 616, 12);
+
+      // Main Hiragana: はるかぜ
+      ctx.fillStyle = '#162436';
+      ctx.font = 'bold 78px "Hiragino Sans", "Yu Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('はるかぜ', 320, 102);
+
+      // Kanji & Romaji subtitle: 春風 • HARUKAZE
+      ctx.fillStyle = '#334e68';
+      ctx.font = 'bold 34px "Hiragino Sans", "Segoe UI", sans-serif';
+      ctx.fillText('春風  •  Harukaze', 320, 162);
+
+      // Neighbouring stations on the green stripe
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px "Hiragino Sans", "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('◀ わかば (Wakaba)', 28, 231);
+      ctx.textAlign = 'right';
+      ctx.fillText('(Kasumi) かすみ ▶', 612, 231);
+
+      // Bottom local railway line label
+      ctx.fillStyle = '#486581';
+      ctx.font = '600 22px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('HARUKAZE LOCAL LINE', 320, 286);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Analog station clock face texture
+    function createClockTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#263238';
+      ctx.beginPath();
+      ctx.arc(128, 128, 124, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fffef9';
+      ctx.beginPath();
+      ctx.arc(128, 128, 108, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#1f2933';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r1 = i % 3 === 0 ? 82 : 90;
+        const r2 = 100;
+        ctx.lineWidth = i % 3 === 0 ? 6 : 3;
+        ctx.beginPath();
+        ctx.moveTo(128 + Math.cos(a) * r1, 128 + Math.sin(a) * r1);
+        ctx.lineTo(128 + Math.cos(a) * r2, 128 + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+
+      // Hands pointing to 10:10
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.lineTo(82, 96);
+      ctx.stroke();
+
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.lineTo(176, 86);
+      ctx.stroke();
+
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.arc(128, 128, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Soft radial glow sprite texture for night lamps
+    function createGlowTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+      grad.addColorStop(0.0, 'rgba(255, 245, 210, 1.0)');
+      grad.addColorStop(0.28, 'rgba(255, 210, 130, 0.65)');
+      grad.addColorStop(0.65, 'rgba(255, 170, 80, 0.18)');
+      grad.addColorStop(1.0, 'rgba(255, 150, 60, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const grassTopTex = createGrassTopTexture();
+    const roadTex = createRoadTexture();
+    const buildingSignTex = createStationBuildingSignTexture();
+    const nameBoardTex = createStationNameBoardTexture();
+    const clockTex = createClockTexture();
+    const glowTex = createGlowTexture();
+
+    // =========================================================================
+    // 5. MATERIALS & GEOMETRY MERGING BUCKETS
+    // =========================================================================
+    function makeToonMat(colorHex, extra = {}) {
+      return new THREE.MeshToonMaterial({
+        color: colorHex,
+        gradientMap,
+        ...extra
+      });
+    }
+
+    const materials = {
+      grassTop: makeToonMat(0xffffff, { map: grassTopTex }),
+      hillGrass: makeToonMat(0x68c456),
+      hillGrassDark: makeToonMat(0x52ab44),
+      soilLayer: makeToonMat(0x9b6b47),
+      clayLayer: makeToonMat(0x7c5236),
+      stoneLayer: makeToonMat(0x6e7582),
+      deepRock: makeToonMat(0x545a66),
+      concrete: makeToonMat(0xd5d8dc),
+      concreteDark: makeToonMat(0x9aa1ab),
+      tunnelInside: new THREE.MeshBasicMaterial({ color: 0x0b0e17 }),
+      tactileYellow: makeToonMat(0xf7c926),
+      ballast: makeToonMat(0x8e8780),
+      sleeperWood: makeToonMat(0x634630),
+      steelRail: makeToonMat(0x59626e),
+      tealRoof: makeToonMat(0x2a8c82),
+      corrugatedRoof: makeToonMat(0x5a829e),
+      creamWall: makeToonMat(0xf8f1e1),
+      warmWood: makeToonMat(0x8c5838),
+      darkWood: makeToonMat(0x4f311e),
+      benchBlue: makeToonMat(0x3e7cb8),
+      vendingBlue: makeToonMat(0x2d7dd2),
+      vendingRed: makeToonMat(0xe64848),
+      vendingWhite: makeToonMat(0xf4f6f8),
+      metalPole: makeToonMat(0x454d59),
+      metalSilver: makeToonMat(0xbac2cc),
+      safetyYellow: makeToonMat(0xf5b700),
+      dangerBlack: makeToonMat(0x20232a),
+      warningRed: makeToonMat(0xe03131),
+      sakuraPink1: makeToonMat(0xffaec9),
+      sakuraPink2: makeToonMat(0xffc6dc),
+      sakuraPink3: makeToonMat(0xff94b8),
+      treeTrunk: makeToonMat(0x6e473b),
+      bushGreen1: makeToonMat(0x4ea843),
+      bushGreen2: makeToonMat(0x65bd55),
+      veggieSoil: makeToonMat(0x634129),
+      cabbageGreen: makeToonMat(0x8be063),
+      houseRoofRed: makeToonMat(0xc95b49),
+      houseRoofBlue: makeToonMat(0x43688b),
+      houseWallWhite: makeToonMat(0xf4efe6),
+      houseWallCream: makeToonMat(0xede0c8),
+      wireBlack: new THREE.MeshBasicMaterial({ color: 0x262930 }),
+      windowLit: makeToonMat(0x3a4e68, { emissive: new THREE.Color(0x000000), emissiveIntensity: 0 }),
+      lampBulb: makeToonMat(0xfff5cc, { emissive: new THREE.Color(0xffe082), emissiveIntensity: 0.25 }),
+      roadSurface: makeToonMat(0xffffff, { map: roadTex, polygonOffset: true, polygonOffsetFactor: -1 }),
+      buildingSign: makeToonMat(0xffffff, { map: buildingSignTex }),
+      nameBoard: makeToonMat(0xffffff, { map: nameBoardTex }),
+      clockFace: makeToonMat(0xffffff, { map: clockTex })
+    };
+
+    // Geometry collection buckets keyed by material name
+    const geoBuckets = {};
+    Object.keys(materials).forEach((k) => {
+      geoBuckets[k] = [];
+    });
+
+    const tempMatrix = new THREE.Matrix4();
+    const tempPos = new THREE.Vector3();
+    const tempQuat = new THREE.Quaternion();
+    const tempScale = new THREE.Vector3();
+    const tempEuler = new THREE.Euler();
+
+    function addPart(bucketKey, baseGeo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+      const g = baseGeo.clone();
+      tempEuler.set(rx, ry, rz);
+      tempQuat.setFromEuler(tempEuler);
+      tempPos.set(x, y, z);
+      tempScale.set(sx, sy, sz);
+      tempMatrix.compose(tempPos, tempQuat, tempScale);
+      g.applyMatrix4(tempMatrix);
+
+      // Ensure non-indexed and consistent attributes for BufferGeometryUtils.mergeGeometries
+      const nonIndexed = g.index ? g.toNonIndexed() : g;
+      if (!nonIndexed.attributes.uv) {
+        const count = nonIndexed.attributes.position.count;
+        nonIndexed.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+      }
+      geoBuckets[bucketKey].push(nonIndexed);
+    }
+
+    // Reusable primitive geometries
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const unitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+    const unitCone = new THREE.ConeGeometry(0.7, 1, 4);
+    const unitSphere = new THREE.IcosahedronGeometry(0.5, 1);
+    const smoothSphere = new THREE.SphereGeometry(0.5, 10, 8);
+
+    // =========================================================================
+    // 6. BUILD STATIC DIORAMA SCENE
+    // =========================================================================
+
+    // --- 6.1 Floating Layered Diorama Block ---
+    // Top grass slab: 20 x 0.35 x 11 (top surface at y = 0)
+    addPart('grassTop', unitBox, 0, -0.175, 0, 0, 0, 0, 20.0, 0.35, 11.0);
+    // Soil layer
+    addPart('soilLayer', unitBox, 0, -0.6, 0, 0, 0, 0, 19.75, 0.5, 10.75);
+    // Clay layer
+    addPart('clayLayer', unitBox, 0, -1.1, 0, 0, 0, 0, 19.4, 0.5, 10.4);
+    // Stone layer
+    addPart('stoneLayer', unitBox, 0, -1.65, 0, 0, 0, 0, 19.0, 0.6, 10.0);
+    // Deep rock base
+    addPart('deepRock', unitBox, 0, -2.2, 0, 0, 0, 0, 18.4, 0.5, 9.4);
+
+    // Low-poly rock chunks jutting from the layered sides
+    for (let i = 0; i < 28; i++) {
+      const side = i % 4;
+      let rx = 0, rz = 0;
+      if (side === 0) { rx = randRange(-8.8, 8.8); rz = 5.05; }
+      else if (side === 1) { rx = randRange(-8.8, 8.8); rz = -5.05; }
+      else if (side === 2) { rx = 9.55; rz = randRange(-4.4, 4.4); }
+      else { rx = -9.55; rz = randRange(-4.4, 4.4); }
+      const ry = randRange(-2.1, -0.85);
+      const s = randRange(0.45, 0.95);
+      addPart(i % 2 === 0 ? 'stoneLayer' : 'deepRock', unitSphere, rx, ry, rz, rand(), rand(), rand(), s * 1.3, s * 0.85, s);
+    }
+
+    // --- 6.2 Single Railway Track (along X axis at z = -0.3) ---
+    const trackZ = -0.3;
+    // Raised ballast bed
+    addPart('ballast', unitBox, 0, 0.05, trackZ, 0, 0, 0, 19.6, 0.1, 1.35);
+    // Wooden sleepers
+    for (let x = -9.2; x <= 9.2; x += 0.36) {
+      addPart('sleeperWood', unitBox, x, 0.105, trackZ, 0, 0, 0, 0.14, 0.05, 1.05);
+    }
+    // Steel rails
+    addPart('steelRail', unitBox, 0, 0.155, trackZ - 0.34, 0, 0, 0, 19.5, 0.06, 0.055);
+    addPart('steelRail', unitBox, 0, 0.155, trackZ + 0.34, 0, 0, 0, 19.5, 0.06, 0.055);
+
+    // --- 6.3 Green Tunnel Hills & Concrete Portals at Both Ends (x = -8.2 & x = +8.2) ---
+    function buildTunnelHill(signX) {
+      const portalX = signX * 7.85;
+      const hillCenterX = signX * 8.85;
+
+      // Tiered low-poly green hill blocks & organic puffs over the tunnel
+      addPart('hillGrass', unitBox, hillCenterX, 1.25, trackZ, 0, 0, 0, 2.2, 2.5, 3.8);
+      addPart('hillGrassDark', unitBox, hillCenterX - signX * 0.15, 2.55, trackZ - 0.25, 0, 0, 0, 1.8, 0.9, 2.8);
+      addPart('hillGrass', unitBox, hillCenterX, 0.9, trackZ - 2.3, 0, 0, 0, 2.1, 1.8, 2.4);
+      addPart('hillGrassDark', unitBox, hillCenterX, 0.85, trackZ + 2.1, 0, 0, 0, 2.1, 1.7, 2.2);
+
+      // Rounded hill puffs
+      for (let i = 0; i < 9; i++) {
+        const px = hillCenterX + randRange(-0.85, 0.75);
+        const pz = trackZ + randRange(-2.8, 2.6);
+        const py = randRange(1.5, 2.9);
+        const sx = randRange(1.4, 2.3);
+        const sy = randRange(1.1, 1.8);
+        const sz = randRange(1.5, 2.5);
+        addPart(i % 2 === 0 ? 'hillGrass' : 'hillGrassDark', unitSphere, px, py, pz, 0, rand() * 0.5, 0, sx, sy, sz);
+      }
+
+      // Concrete Tunnel Portal at portalX
+      // Left & Right concrete pillars
+      addPart('concrete', unitBox, portalX, 0.95, trackZ - 0.75, 0, 0, 0, 0.42, 1.9, 0.36);
+      addPart('concrete', unitBox, portalX, 0.95, trackZ + 0.75, 0, 0, 0, 0.42, 1.9, 0.36);
+      // Top concrete lintel & keystone
+      addPart('concrete', unitBox, portalX, 1.95, trackZ, 0, 0, 0, 0.46, 0.42, 1.96);
+      addPart('concreteDark', unitBox, portalX - signX * 0.04, 2.22, trackZ, 0, 0, 0, 0.52, 0.16, 2.1);
+      addPart('concreteDark', unitBox, portalX - signX * 0.16, 1.98, trackZ, 0, 0, 0, 0.22, 0.48, 0.32);
+      // Retaining wing walls
+      addPart('concreteDark', unitBox, portalX + signX * 0.1, 0.55, trackZ - 1.25, 0, signX * 0.25, 0, 0.3, 1.1, 0.85);
+      addPart('concreteDark', unitBox, portalX + signX * 0.1, 0.55, trackZ + 1.25, 0, -signX * 0.25, 0, 0.3, 1.1, 0.85);
+
+      // Dark tunnel interior plane just inside the portal
+      addPart('tunnelInside', unitBox, portalX + signX * 0.18, 0.95, trackZ, 0, 0, 0, 0.1, 1.75, 1.32);
+    }
+    buildTunnelHill(-1);
+    buildTunnelHill(1);
+
+    // --- 6.4 Concrete Platform & Station Elements ---
+    // Platform sits north of the track: x from -5.8 to +1.8, z from -2.15 to -0.92
+    const platX = -2.0;
+    const platZ = -1.55;
+    const platW = 7.6;
+    const platD = 1.26;
+    const platH = 0.42;
+
+    // Platform base & top overhang slab
+    addPart('concreteDark', unitBox, platX, platH * 0.45, platZ, 0, 0, 0, platW - 0.08, platH * 0.9, platD - 0.08);
+    addPart('concrete', unitBox, platX, platH - 0.04, platZ, 0, 0, 0, platW, 0.09, platD);
+
+    // Access ramp & steps at west end of platform leading to station building
+    addPart('concrete', unitBox, -6.1, 0.28, -1.55, 0, 0, 0.22, 0.75, 0.18, 1.18);
+    addPart('concrete', unitBox, -6.45, 0.12, -1.55, 0, 0, 0, 0.55, 0.24, 1.18);
+
+    // Yellow tactile paving strip along the track-side edge of the platform
+    for (let x = -5.55; x <= 1.55; x += 0.26) {
+      addPart('tactileYellow', unitBox, x, platH + 0.012, -1.03, 0, 0, 0, 0.22, 0.018, 0.11);
+    }
+
+    // Platform rear safety fence (white/grey posts and horizontal rails)
+    for (let x = -5.6; x <= 1.6; x += 0.6) {
+      addPart('metalSilver', unitBox, x, platH + 0.26, -2.12, 0, 0, 0, 0.045, 0.52, 0.045);
+    }
+    addPart('metalSilver', unitBox, platX, platH + 0.42, -2.12, 0, 0, 0, 7.25, 0.04, 0.04);
+    addPart('metalSilver', unitBox, platX, platH + 0.22, -2.12, 0, 0, 0, 7.25, 0.035, 0.035);
+
+    // Waiting Shelter with Corrugated Roof on the platform (centered around x = -1.6)
+    const shelterX = -1.6;
+    const shelterZ = -1.65;
+    // 4 steel support pillars
+    [-2.75, -0.45].forEach((sx) => {
+      [-2.02, -1.25].forEach((sz) => {
+        addPart('metalPole', unitCyl, sx, platH + 0.78, sz, 0, 0, 0, 0.065, 1.56, 0.065);
+      });
+    });
+    // Shelter back windbreak wall (wood & glass/lit window panel)
+    addPart('warmWood', unitBox, shelterX, platH + 0.55, -2.02, 0, 0, 0, 2.35, 0.95, 0.06);
+    addPart('windowLit', unitBox, shelterX, platH + 0.68, -1.98, 0, 0, 0, 1.85, 0.48, 0.04);
+    // Shelter roof beam & corrugated ribs
+    addPart('metalPole', unitBox, shelterX, platH + 1.54, shelterZ, 0.08, 0, 0, 2.65, 0.06, 1.08);
+    for (let rx = -2.85; rx <= -0.35; rx += 0.14) {
+      addPart('corrugatedRoof', unitBox, rx, platH + 1.59, shelterZ, 0.08, 0, 0, 0.09, 0.045, 1.14);
+    }
+    addPart('corrugatedRoof', unitBox, shelterX, platH + 1.57, shelterZ, 0.08, 0, 0, 2.68, 0.03, 1.12);
+
+    // Hanging Station Clock under shelter
+    addPart('metalPole', unitCyl, shelterX + 0.85, platH + 1.42, -1.42, 0, 0, 0, 0.03, 0.25, 0.03);
+    addPart('metalPole', unitCyl, shelterX + 0.85, platH + 1.24, -1.42, Math.PI / 2, 0, 0, 0.28, 0.09, 0.28);
+    addPart('clockFace', unitCyl, shelterX + 0.85, platH + 1.24, -1.37, Math.PI / 2, 0, 0, 0.24, 0.02, 0.24);
+    addPart('clockFace', unitCyl, shelterX + 0.85, platH + 1.24, -1.47, Math.PI / 2, 0, 0, 0.24, 0.02, 0.24);
+
+    // Platform Benches (2 benches)
+    function buildBench(bx, bz) {
+      addPart('warmWood', unitBox, bx, platH + 0.22, bz, 0, 0, 0, 0.82, 0.05, 0.28);
+      addPart('warmWood', unitBox, bx, platH + 0.38, bz - 0.11, -0.15, 0, 0, 0.82, 0.22, 0.04);
+      addPart('metalPole', unitBox, bx - 0.32, platH + 0.11, bz, 0, 0, 0, 0.05, 0.22, 0.24);
+      addPart('metalPole', unitBox, bx + 0.32, platH + 0.11, bz, 0, 0, 0, 0.05, 0.22, 0.24);
+    }
+    buildBench(-2.1, -1.72);
+    buildBench(-1.05, -1.72);
+
+    // Station Name Board (はるかぜ / Harukaze) on platform at x = 0.65
+    const boardX = 0.65;
+    const boardZ = -1.68;
+    addPart('metalPole', unitBox, boardX - 0.48, platH + 0.58, boardZ, 0, 0, 0, 0.055, 1.16, 0.055);
+    addPart('metalPole', unitBox, boardX + 0.48, platH + 0.58, boardZ, 0, 0, 0, 0.055, 1.16, 0.055);
+    addPart('vendingWhite', unitBox, boardX, platH + 0.82, boardZ, 0, 0, 0, 1.12, 0.58, 0.07);
+    addPart('nameBoard', unitBox, boardX, platH + 0.82, boardZ + 0.042, 0, 0, 0, 1.06, 0.53, 0.015);
+    addPart('nameBoard', unitBox, boardX, platH + 0.82, boardZ - 0.042, 0, Math.PI, 0, 1.06, 0.53, 0.015);
+
+    // Vending Machines (Blue & Red) and Recycling Bins on Platform
+    // Blue vending machine
+    addPart('vendingBlue', unitBox, -3.35, platH + 0.48, -1.82, 0, 0, 0, 0.48, 0.96, 0.38);
+    addPart('windowLit', unitBox, -3.35, platH + 0.62, -1.625, 0, 0, 0, 0.38, 0.46, 0.02);
+    addPart('dangerBlack', unitBox, -3.35, platH + 0.22, -1.625, 0, 0, 0, 0.32, 0.14, 0.02);
+    // Red vending machine
+    addPart('vendingRed', unitBox, -3.88, platH + 0.48, -1.82, 0, 0, 0, 0.48, 0.96, 0.38);
+    addPart('windowLit', unitBox, -3.88, platH + 0.62, -1.625, 0, 0, 0, 0.38, 0.46, 0.02);
+    addPart('dangerBlack', unitBox, -3.88, platH + 0.22, -1.625, 0, 0, 0, 0.32, 0.14, 0.02);
+    // Bins next to vending machines
+    addPart('metalSilver', unitBox, -4.3, platH + 0.28, -1.82, 0, 0, 0, 0.24, 0.56, 0.26);
+    addPart('benchBlue', unitBox, -4.3, platH + 0.57, -1.82, 0, 0, 0, 0.25, 0.06, 0.27);
+    addPart('metalSilver', unitBox, -4.58, platH + 0.28, -1.82, 0, 0, 0, 0.24, 0.56, 0.26);
+    addPart('warningRed', unitBox, -4.58, platH + 0.57, -1.82, 0, 0, 0, 0.25, 0.06, 0.27);
+
+    // --- 6.5 Small Station Building with Teal Gable Roof & "春風駅" Sign ---
+    // Positioned at x = -4.85, z = -3.25, connecting to the west platform entrance
+    const stX = -4.85;
+    const stZ = -3.25;
+    // Concrete foundation
+    addPart('concreteDark', unitBox, stX, 0.18, stZ, 0, 0, 0, 2.55, 0.36, 1.95);
+    // Main cream walls & woodenwainscoting
+    addPart('creamWall', unitBox, stX, 0.98, stZ, 0, 0, 0, 2.38, 1.28, 1.78);
+    addPart('warmWood', unitBox, stX, 0.52, stZ, 0, 0, 0, 2.42, 0.38, 1.82);
+
+    // Teal Gable Roof (two pitched roof slopes + gable wall triangles)
+    const roofSlopeLen = 1.28;
+    const roofAngle = 0.48;
+    addPart('tealRoof', unitBox, stX, 1.82, stZ - 0.52, roofAngle, 0, 0, 2.68, 0.12, roofSlopeLen);
+    addPart('tealRoof', unitBox, stX, 1.82, stZ + 0.52, -roofAngle, 0, 0, 2.68, 0.12, roofSlopeLen);
+    // Roof ridge beam
+    addPart('tealRoof', unitBox, stX, 2.11, stZ, 0, 0, 0, 2.72, 0.12, 0.16);
+    // Gable fill blocks
+    addPart('creamWall', unitBox, stX, 1.72, stZ, 0, 0, 0, 2.36, 0.34, 1.15);
+    addPart('creamWall', unitBox, stX, 1.92, stZ, 0, 0, 0, 2.36, 0.24, 0.55);
+
+    // Entrance porch canopy on south (+Z) & east (+X) side facing platform/path
+    addPart('tealRoof', unitBox, stX, 1.36, stZ + 1.12, -0.18, 0, 0, 1.45, 0.08, 0.56);
+    addPart('darkWood', unitCyl, stX - 0.58, 0.78, stZ + 1.32, 0, 0, 0, 0.07, 1.18, 0.07);
+    addPart('darkWood', unitCyl, stX + 0.58, 0.78, stZ + 1.32, 0, 0, 0, 0.07, 1.18, 0.07);
+
+    // "春風駅" Signboard mounted prominently on the station gable & entrance
+    addPart('buildingSign', unitBox, stX, 1.56, stZ + 0.92, 0, 0, 0, 1.12, 0.36, 0.06);
+    addPart('buildingSign', unitBox, stX, 1.56, stZ - 0.92, 0, Math.PI, 0, 1.12, 0.36, 0.06);
+
+    // Station windows & wooden sliding door
+    addPart('darkWood', unitBox, stX, 0.76, stZ + 0.9, 0, 0, 0, 0.58, 0.88, 0.04);
+    addPart('windowLit', unitBox, stX, 0.84, stZ + 0.92, 0, 0, 0, 0.44, 0.56, 0.02);
+    addPart('windowLit', unitBox, stX - 0.75, 0.96, stZ + 0.9, 0, 0, 0, 0.46, 0.48, 0.04);
+    addPart('windowLit', unitBox, stX + 0.75, 0.96, stZ + 0.9, 0, 0, 0, 0.46, 0.48, 0.04);
+    addPart('windowLit', unitBox, stX - 0.65, 0.96, stZ - 0.9, 0, 0, 0, 0.52, 0.48, 0.04);
+    addPart('windowLit', unitBox, stX + 0.65, 0.96, stZ - 0.9, 0, 0, 0, 0.52, 0.48, 0.04);
+
+    // Ticket gate / wooden wicket connecting station building to platform
+    addPart('warmWood', unitBox, -5.65, 0.45, -2.28, 0, 0, 0, 0.14, 0.55, 0.38);
+    addPart('warmWood', unitBox, -5.05, 0.45, -2.28, 0, 0, 0, 0.14, 0.55, 0.38);
+
+    // --- 6.6 Road & Level Crossing (Fumikiri) at x = 3.2 ---
+    const roadX = 3.2;
+    // Road asphalt surface across the diorama (z from -5.5 to +5.5)
+    addPart('roadSurface', unitBox, roadX, 0.02, 0, 0, 0, 0, 2.35, 0.04, 10.96);
+    // Wooden/concrete level crossing planks across the rails
+    addPart('concreteDark', unitBox, roadX, 0.145, trackZ, 0, 0, 0, 2.32, 0.05, 0.62);
+    addPart('concrete', unitBox, roadX, 0.14, trackZ - 0.52, 0, 0, 0, 2.32, 0.04, 0.24);
+    addPart('concrete', unitBox, roadX, 0.14, trackZ + 0.52, 0, 0, 0, 2.32, 0.04, 0.24);
+
+    // Level Crossing Assemblies (North-West & South-East of the crossing)
+    // Includes yellow/black striped poles, crossbuck (X sign), flashing red lamps, and animated barrier arms
+    const crossingArms = [];
+    const crossingLampMeshes = [];
+    const crossingGlowSprites = [];
+
+    function buildCrossingAssembly(cx, cz, armDirX) {
+      // Concrete base
+      addPart('concreteDark', unitBox, cx, 0.12, cz, 0, 0, 0, 0.32, 0.24, 0.32);
+
+      // Striped yellow & black pole
+      const segments = 9;
+      const segH = 0.22;
+      for (let i = 0; i < segments; i++) {
+        const matKey = i % 2 === 0 ? 'safetyYellow' : 'dangerBlack';
+        addPart(matKey, unitCyl, cx, 0.28 + i * segH, cz, 0, 0, 0, 0.095, segH, 0.095);
+      }
+
+      // Crossbuck ("X" warning sign at top of pole)
+      const topY = 2.02;
+      addPart('vendingWhite', unitBox, cx, topY, cz + (armDirX > 0 ? 0.07 : -0.07), 0, 0, 0.72, 0.68, 0.11, 0.03);
+      addPart('vendingWhite', unitBox, cx, topY, cz + (armDirX > 0 ? 0.07 : -0.07), 0, 0, -0.72, 0.68, 0.11, 0.03);
+      addPart('warningRed', unitBox, cx, topY, cz + (armDirX > 0 ? 0.08 : -0.08), 0, 0, 0.72, 0.62, 0.05, 0.02);
+      addPart('warningRed', unitBox, cx, topY, cz + (armDirX > 0 ? 0.08 : -0.08), 0, 0, -0.72, 0.62, 0.05, 0.02);
+
+      // Lamp crossbar & hoods
+      const lampY = 1.48;
+      addPart('dangerBlack', unitBox, cx, lampY, cz, 0, 0, 0, 0.56, 0.07, 0.08);
+      addPart('dangerBlack', unitCyl, cx - 0.2, lampY, cz, Math.PI / 2, 0, 0, 0.18, 0.14, 0.18);
+      addPart('dangerBlack', unitCyl, cx + 0.2, lampY, cz, Math.PI / 2, 0, 0, 0.18, 0.14, 0.18);
+
+      // Two dynamic red flashing lamp meshes (left & right on crossbar)
+      [-0.2, 0.2].forEach((offsetX, idx) => {
+        const lampMat = new THREE.MeshToonMaterial({
+          color: 0x6b1111,
+          emissive: new THREE.Color(0xff1e27),
+          emissiveIntensity: 0.0,
+          gradientMap
+        });
+        const lampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), lampMat);
+        lampMesh.position.set(cx + offsetX, lampY, cz);
+        scene.add(lampMesh);
+
+        const spriteMat = new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0xff2a2a,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.scale.set(0.65, 0.65, 1);
+        lampMesh.add(sprite);
+
+        crossingLampMeshes.push({ mesh: lampMesh, mat: lampMat, spriteMat, phase: idx });
+      });
+
+      // Barrier motor housing
+      const pivotY = 0.86;
+      addPart('safetyYellow', unitBox, cx, pivotY, cz, 0, 0, 0, 0.24, 0.28, 0.24);
+
+      // Dynamic Barrier Arm (pivots around Z axis)
+      const armGroup = new THREE.Group();
+      armGroup.position.set(cx, pivotY, cz + (armDirX > 0 ? 0.14 : -0.14));
+
+      // Counterweight
+      const cw = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.12), materials.dangerBlack);
+      cw.position.set(-armDirX * 0.22, 0, 0);
+      armGroup.add(cw);
+
+      // Striped pole segments extending across the road
+      const armSegs = 8;
+      const segLen = 0.28;
+      for (let s = 0; s < armSegs; s++) {
+        const segGeo = new THREE.CylinderGeometry(0.032, 0.038, segLen, 8);
+        segGeo.rotateZ(Math.PI / 2);
+        const segMesh = new THREE.Mesh(
+          segGeo,
+          s % 2 === 0 ? materials.safetyYellow : materials.dangerBlack
+        );
+        segMesh.position.set(armDirX * (0.14 + s * segLen), 0, 0);
+        segMesh.castShadow = true;
+        armGroup.add(segMesh);
+      }
+
+      scene.add(armGroup);
+      crossingArms.push({ group: armGroup, dir: armDirX });
+    }
+
+    // North-west crossing pole (arm extends +X across road) & South-east pole (arm extends -X across road)
+    buildCrossingAssembly(roadX - 1.38, trackZ - 0.92, 1);
+    buildCrossingAssembly(roadX + 1.38, trackZ + 0.92, -1);
+
+    // --- 6.7 Overhead Catenary Masts, Contact Wire & Utility Poles with Sagging Wires ---
+    function addSaggingWire(p1, p2, sag = 0.25, segments = 10, thickness = 0.016) {
+      for (let i = 0; i < segments; i++) {
+        const t0 = i / segments;
+        const t1 = (i + 1) / segments;
+        const x0 = THREE.MathUtils.lerp(p1.x, p2.x, t0);
+        const z0 = THREE.MathUtils.lerp(p1.z, p2.z, t0);
+        const y0 = THREE.MathUtils.lerp(p1.y, p2.y, t0) - Math.sin(t0 * Math.PI) * sag;
+
+        const x1 = THREE.MathUtils.lerp(p1.x, p2.x, t1);
+        const z1 = THREE.MathUtils.lerp(p1.z, p2.z, t1);
+        const y1 = THREE.MathUtils.lerp(p1.y, p2.y, t1) - Math.sin(t1 * Math.PI) * sag;
+
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const dz = z1 - z0;
+        const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        const mid = new THREE.Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+        const dir = new THREE.Vector3(dx, dy, dz).normalize();
+        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        const euler = new THREE.Euler().setFromQuaternion(quat);
+
+        addPart('wireBlack', unitCyl, mid.x, mid.y, mid.z, euler.x, euler.y, euler.z, thickness, len, thickness);
+      }
+    }
+
+    // Overhead railway catenary poles along track
+    const catenaryX = [-6.8, -2.5, 1.6, 5.8];
+    const catenaryHeight = 2.48;
+    catenaryX.forEach((cx) => {
+      // Mast on north side of track
+      addPart('metalPole', unitCyl, cx, 1.45, trackZ - 0.88, 0, 0, 0, 0.08, 2.9, 0.08);
+      // Cantilever arm reaching over track center
+      addPart('metalSilver', unitBox, cx, catenaryHeight + 0.25, trackZ - 0.38, 0, 0, 0, 0.04, 0.04, 0.98);
+      addPart('metalSilver', unitBox, cx, catenaryHeight + 0.12, trackZ - 0.45, -0.35, 0, 0, 0.03, 0.03, 0.88);
+    });
+    // Continuous straight contact wire & sagging messenger wire above track
+    const catPoints = [-8.2, ...catenaryX, 8.2];
+    for (let i = 0; i < catPoints.length - 1; i++) {
+      const xA = catPoints[i];
+      const xB = catPoints[i + 1];
+      // Straight contact wire at y = 2.38
+      addPart('wireBlack', unitBox, (xA + xB) * 0.5, 2.38, trackZ, 0, 0, 0, xB - xA, 0.016, 0.016);
+      // Sagging messenger wire above it
+      addSaggingWire(
+        new THREE.Vector3(xA, 2.75, trackZ),
+        new THREE.Vector3(xB, 2.75, trackZ),
+        0.22,
+        8,
+        0.015
+      );
+      // Dropper wires
+      const midX = (xA + xB) * 0.5;
+      addPart('wireBlack', unitBox, midX, 2.46, trackZ, 0, 0, 0, 0.012, 0.15, 0.012);
+    }
+
+    // Wooden utility poles along the south village road/verge with sagging power lines
+    const utilPoles = [
+      new THREE.Vector3(-6.8, 0, 1.35),
+      new THREE.Vector3(-2.4, 0, 1.35),
+      new THREE.Vector3(1.6, 0, 1.35),
+      new THREE.Vector3(4.7, 0, 1.35),
+      new THREE.Vector3(7.6, 0, 1.35)
+    ];
+    utilPoles.forEach((p) => {
+      addPart('darkWood', unitCyl, p.x, 1.6, p.z, 0, 0, 0, 0.11, 3.2, 0.11);
+      // Crossbars & white insulators
+      addPart('metalPole', unitBox, p.x, 2.85, p.z, 0, 0, 0, 0.06, 0.06, 0.68);
+      addPart('vendingWhite', unitCyl, p.x, 2.91, p.z - 0.25, 0, 0, 0, 0.04, 0.07, 0.04);
+      addPart('vendingWhite', unitCyl, p.x, 2.91, p.z + 0.25, 0, 0, 0, 0.04, 0.07, 0.04);
+    });
+    for (let i = 0; i < utilPoles.length - 1; i++) {
+      const a = utilPoles[i];
+      const b = utilPoles[i + 1];
+      addSaggingWire(new THREE.Vector3(a.x, 2.92, a.z - 0.25), new THREE.Vector3(b.x, 2.92, b.z - 0.25), 0.28, 10, 0.016);
+      addSaggingWire(new THREE.Vector3(a.x, 2.92, a.z + 0.25), new THREE.Vector3(b.x, 2.92, b.z + 0.25), 0.28, 10, 0.016);
+    }
+
+    // --- 6.8 Platform & Street Lamps (with Night Point Lights & Additive Glow Sprites) ---
+    const nightLampLights = [];
+    const nightGlowSprites = [];
+
+    function buildLampPost(lx, lyBase, lz, height = 1.65) {
+      addPart('metalPole', unitCyl, lx, lyBase + height * 0.5, lz, 0, 0, 0, 0.055, height, 0.055);
+      addPart('metalPole', unitCone, lx, lyBase + height + 0.08, lz, 0, Math.PI * 0.25, 0, 0.24, 0.12, 0.24);
+      addPart('lampBulb', smoothSphere, lx, lyBase + height - 0.02, lz, 0, 0, 0, 0.16, 0.16, 0.16);
+
+      // Additive glow sprite for night mode
+      const spriteMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xffd27d,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.position.set(lx, lyBase + height - 0.02, lz);
+      sprite.scale.set(1.35, 1.35, 1);
+      scene.add(sprite);
+      nightGlowSprites.push(spriteMat);
+    }
+
+    // Platform lamps
+    buildLampPost(-4.8, platH, -1.92, 1.45);
+    buildLampPost(-0.1, platH, -1.92, 1.45);
+    buildLampPost(1.45, platH, -1.92, 1.45);
+    // Street lamps along crossing road & station path
+    buildLampPost(1.85, 0, -2.5, 1.85);
+    buildLampPost(4.55, 0, 2.4, 1.85);
+    buildLampPost(-3.4, 0, 2.2, 1.85);
+
+    // Consolidated warm point lights for night mode (kept low count for fast performance)
+    const lampLightCoords = [
+      [-4.2, 2.1, -2.1],
+      [-0.5, 2.1, -1.7],
+      [2.8, 2.2, -0.5],
+      [-2.8, 2.0, 2.6],
+      [5.5, 2.0, 2.8]
+    ];
+    lampLightCoords.forEach(([x, y, z]) => {
+      const pl = new THREE.PointLight(0xffb85c, 0, 7.5, 1.6);
+      pl.position.set(x, y, z);
+      scene.add(pl);
+      nightLampLights.push(pl);
+    });
+
+    // --- 6.9 Small Village Houses & Vegetable Patch ---
+    function buildVillageHouse(hx, hz, rotY, w, h, d, wallMat, roofMat) {
+      // Foundation
+      addPart('concreteDark', unitBox, hx, 0.12, hz, 0, rotY, 0, w + 0.1, 0.24, d + 0.1);
+      // Main walls
+      addPart(wallMat, unitBox, hx, 0.24 + h * 0.5, hz, 0, rotY, 0, w, h, d);
+      // Pitched gable roof
+      const rH = 0.55;
+      addPart(roofMat, unitCone, hx, 0.24 + h + rH * 0.5, hz, 0, rotY + Math.PI * 0.25, 0, w * 1.18, rH, d * 1.18);
+
+      // Lit windows on front & back
+      const cos = Math.cos(rotY);
+      const sin = Math.sin(rotY);
+      const winOffsetZ = d * 0.51;
+      addPart(
+        'windowLit',
+        unitBox,
+        hx + sin * winOffsetZ,
+        0.24 + h * 0.55,
+        hz + cos * winOffsetZ,
+        0,
+        rotY,
+        0,
+        w * 0.52,
+        h * 0.38,
+        0.04
+      );
+      addPart(
+        'windowLit',
+        unitBox,
+        hx - sin * winOffsetZ,
+        0.24 + h * 0.55,
+        hz - cos * winOffsetZ,
+        0,
+        rotY,
+        0,
+        w * 0.52,
+        h * 0.38,
+        0.04
+      );
+    }
+
+    // Two cozy village houses on the south side and one on the north-east side
+    buildVillageHouse(-1.4, 3.35, 0.08, 2.1, 1.15, 1.65, 'houseWallCream', 'houseRoofBlue');
+    buildVillageHouse(6.0, 3.35, -0.15, 1.95, 1.1, 1.55, 'houseWallWhite', 'houseRoofRed');
+    buildVillageHouse(5.5, -3.35, 0.12, 1.85, 1.05, 1.5, 'houseWallCream', 'houseRoofRed');
+
+    // Vegetable patch in the south-west corner (x from -7.6 to -4.2, z from 2.2 to 4.5)
+    const vpX = -5.8;
+    const vpZ = 3.45;
+    // Wooden border frame
+    addPart('warmWood', unitBox, vpX, 0.06, vpZ, 0, 0, 0, 3.1, 0.12, 2.1);
+    addPart('veggieSoil', unitBox, vpX, 0.08, vpZ, 0, 0, 0, 2.94, 0.12, 1.94);
+    // Raised soil ridges & leafy spring cabbages
+    for (let row = 0; row < 4; row++) {
+      const rz = vpZ - 0.68 + row * 0.45;
+      addPart('soilLayer', unitBox, vpX, 0.15, rz, 0, 0, 0, 2.7, 0.09, 0.24);
+      for (let col = 0; col < 7; col++) {
+        const cx = vpX - 1.12 + col * 0.37;
+        addPart(col % 2 === 0 ? 'cabbageGreen' : 'bushGreen2', unitSphere, cx, 0.23, rz, 0, rand(), 0, 0.22, 0.17, 0.22);
+      }
+    }
+
+    // --- 6.10 Cherry Trees (with Puffy Pink Blob Crowns) & Bushes ---
+    function buildCherryTree(tx, tyBase, tz, scale = 1.0) {
+      // Trunk & Y-branches
+      const trunkH = 1.25 * scale;
+      addPart('treeTrunk', unitCyl, tx, tyBase + trunkH * 0.5, tz, 0.04, rand(), -0.03, 0.22 * scale, trunkH, 0.22 * scale);
+      addPart('treeTrunk', unitCyl, tx - 0.18 * scale, tyBase + trunkH * 0.95, tz + 0.08 * scale, 0.2, 0, 0.48, 0.12 * scale, 0.55 * scale, 0.12 * scale);
+      addPart('treeTrunk', unitCyl, tx + 0.2 * scale, tyBase + trunkH * 0.92, tz - 0.1 * scale, -0.22, 0, -0.45, 0.12 * scale, 0.55 * scale, 0.12 * scale);
+
+      // Puffy pink blob crown clusters
+      const crownY = tyBase + trunkH + 0.35 * scale;
+      const blobs = [
+        [0, 0.15, 0, 1.45, 1.15, 1.42, 'sakuraPink1'],
+        [-0.52, -0.05, 0.32, 1.05, 0.88, 1.05, 'sakuraPink2'],
+        [0.55, 0.0, -0.25, 1.12, 0.92, 1.08, 'sakuraPink1'],
+        [0.18, 0.42, 0.22, 0.98, 0.82, 0.98, 'sakuraPink2'],
+        [-0.35, 0.28, -0.38, 0.95, 0.84, 0.95, 'sakuraPink3'],
+        [0.36, -0.14, 0.42, 0.88, 0.75, 0.88, 'sakuraPink3']
+      ];
+      blobs.forEach(([bx, by, bz, sx, sy, sz, matKey]) => {
+        addPart(
+          matKey,
+          unitSphere,
+          tx + bx * scale,
+          crownY + by * scale,
+          tz + bz * scale,
+          rand() * 0.5,
+          rand() * 3.14,
+          rand() * 0.5,
+          sx * scale,
+          sy * scale,
+          sz * scale
+        );
+      });
+    }
+
+    const cherryTreePlacements = [
+      [-6.7, 0, -3.1, 1.12],
+      [-2.5, 0, -3.55, 0.95],
+      [0.85, 0, -3.25, 1.15],
+      [7.4, 1.85, -2.5, 0.92],
+      [-7.9, 1.75, -2.4, 0.88],
+      [-7.8, 0, 3.2, 1.05],
+      [-3.5, 0, 3.85, 1.08],
+      [0.7, 0, 3.45, 1.14],
+      [4.55, 0, 3.9, 0.96],
+      [7.7, 0, 2.2, 1.06]
+    ];
+    cherryTreePlacements.forEach(([x, y, z, s]) => buildCherryTree(x, y, z, s));
+
+    // Low-poly green bushes scattered around buildings, fences, and hills
+    const bushPlacements = [
+      [-6.2, 0, -2.3, 0.55], [-3.6, 0, -2.7, 0.48], [-0.4, 0, -2.6, 0.52],
+      [1.7, 0, -1.3, 0.45], [4.6, 0, -1.8, 0.58], [6.6, 0, -2.2, 0.62],
+      [-7.3, 0, 1.8, 0.55], [-4.1, 0, 2.2, 0.48], [-0.1, 0, 2.5, 0.52],
+      [1.7, 0, 2.4, 0.46], [4.6, 0, 1.8, 0.5], [7.2, 0, 3.6, 0.6]
+    ];
+    bushPlacements.forEach(([bx, by, bz, bs], idx) => {
+      addPart(idx % 2 === 0 ? 'bushGreen1' : 'bushGreen2', unitSphere, bx, by + bs * 0.35, bz, 0, rand() * 3, 0, bs * 1.2, bs * 0.85, bs);
+      addPart(idx % 2 === 0 ? 'bushGreen2' : 'bushGreen1', unitSphere, bx + bs * 0.45, by + bs * 0.28, bz + bs * 0.2, 0, rand() * 3, 0, bs * 0.85, bs * 0.68, bs * 0.85);
+    });
+
+    // --- 6.11 Merge Static Buckets by Material into Single Meshes ---
+    const staticRoot = new THREE.Group();
+    scene.add(staticRoot);
+
+    Object.keys(geoBuckets).forEach((key) => {
+      const list = geoBuckets[key];
+      if (!list || list.length === 0) return;
+      const merged = BufferGeometryUtils.mergeGeometries(list, false);
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, materials[key]);
+      mesh.castShadow = key !== 'grassTop' && key !== 'roadSurface' && key !== 'tunnelInside';
+      mesh.receiveShadow = true;
+      staticRoot.add(mesh);
+      list.forEach((g) => g.dispose());
+    });
+
+    // =========================================================================
+    // 7. TWO-CAR COMMUTER TRAIN WITH CLIPPING PLANES INSIDE TUNNELS
+    // =========================================================================
+    // Clipping planes at the left & right tunnel portals (x = -7.85 and x = +7.85)
+    const trainClippingPlanes = [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), 7.82),
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), 7.82)
+    ];
+
+    const trainMats = {
+      bodyWhite: makeToonMat(0xf7f9fc, { clippingPlanes: trainClippingPlanes, clipShadows: true }),
+      doorPanel: makeToonMat(0xe7edf5, { clippingPlanes: trainClippingPlanes, clipShadows: true }),
+      stripePink: makeToonMat(0xf06292, { clippingPlanes: trainClippingPlanes, clipShadows: true }),
+      roofGrey: makeToonMat(0x8b95a5, { clippingPlanes: trainClippingPlanes, clipShadows: true }),
+      chassisDark: makeToonMat(0x2f3640, { clippingPlanes: trainClippingPlanes, clipShadows: true }),
+      cabinInterior: makeToonMat(0x1b2430, {
+        clippingPlanes: trainClippingPlanes,
+        clipShadows: true,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      }),
+      windowGlass: makeToonMat(0x3a536b, {
+        clippingPlanes: trainClippingPlanes,
+        clipShadows: true,
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0
+      }),
+      headlight: makeToonMat(0xfff6c4, {
+        clippingPlanes: trainClippingPlanes,
+        clipShadows: true,
+        emissive: new THREE.Color(0xffe082),
+        emissiveIntensity: 0.5
+      })
+    };
+
+    const trainGroup = new THREE.Group();
+    trainGroup.position.set(-12, 0.18, trackZ);
+    scene.add(trainGroup);
+
+    // Station-side (-Z) sliding door pairs animated during platform stops
+    const stationSideDoors = [];
+
+    function buildDoorLeaf(leafW, doorH, sideSign) {
+      const leaf = new THREE.Group();
+      const leafThick = 0.012;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH, leafThick), trainMats.doorPanel);
+      leaf.add(panel);
+
+      // Matching pink stripe across the door leaf (car y=0.46 vs door center y=0.59 => local y=-0.13)
+      const leafStripe = new THREE.Mesh(new THREE.BoxGeometry(leafW + 0.002, 0.16, 0.004), trainMats.stripePink);
+      leafStripe.position.set(0, -0.13, sideSign * (leafThick * 0.5 + 0.002));
+      leaf.add(leafStripe);
+
+      // Upper door glass window (car y=0.73 vs door center y=0.59 => local y=+0.14)
+      const leafWin = new THREE.Mesh(new THREE.BoxGeometry(leafW * 0.62, 0.26, 0.004), trainMats.windowGlass);
+      leafWin.position.set(0, 0.14, sideSign * (leafThick * 0.5 + 0.002));
+      leaf.add(leafWin);
+
+      return leaf;
+    }
+
+    function buildTrainCar(offsetX, hasPantograph) {
+      const car = new THREE.Group();
+      car.position.x = offsetX;
+
+      const carLen = 2.95;
+      const carH = 0.88;
+      const carW = 0.84;
+
+      // Bogies / wheels
+      [-0.92, 0.92].forEach((bx) => {
+        const bogie = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.72), trainMats.chassisDark);
+        bogie.position.set(bx, 0.09, 0);
+        car.add(bogie);
+      });
+
+      // Lower chassis skirt
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(carLen - 0.08, 0.14, carW - 0.06), trainMats.chassisDark);
+      chassis.position.set(0, 0.18, 0);
+      car.add(chassis);
+
+      // Main white body shell
+      const body = new THREE.Mesh(new THREE.BoxGeometry(carLen, carH, carW), trainMats.bodyWhite);
+      body.position.set(0, 0.22 + carH * 0.5, 0);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      car.add(body);
+
+      // Signature spring pink stripe
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(carLen + 0.015, 0.16, carW + 0.015), trainMats.stripePink);
+      stripe.position.set(0, 0.46, 0);
+      car.add(stripe);
+
+      // Upper accent pink ribbon
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(carLen + 0.012, 0.05, carW + 0.012), trainMats.stripePink);
+      ribbon.position.set(0, 0.98, 0);
+      car.add(ribbon);
+
+      // Side windows (center pair + small front/rear end windows, leaving clear pockets for front/rear doors)
+      [
+        { x: -1.36, w: 0.15 },
+        { x: -0.24, w: 0.38 },
+        { x: 0.24, w: 0.38 },
+        { x: 1.36, w: 0.15 }
+      ].forEach(({ x, w }) => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, carW + 0.022), trainMats.windowGlass);
+        win.position.set(x, 0.73, 0);
+        car.add(win);
+      });
+
+      // Front & rear passenger sliding doors on both sides (station side is -Z)
+      const doorPositionsX = [-0.88, 0.88];
+      const doorW = 0.42;
+      const doorH = 0.68;
+      const doorCenterY = 0.59;
+      const leafW = doorW * 0.5 - 0.005;
+      const closedLeafOffsetX = leafW * 0.5 + 0.005;
+      const slideDist = 0.18;
+
+      doorPositionsX.forEach((dx) => {
+        [-1, 1].forEach((sideSign) => {
+          const isStationSide = sideSign === -1;
+          const doorZ = sideSign * (carW * 0.5 + 0.02);
+
+          // Dark/lit doorway opening behind the sliding leaves on the station side
+          if (isStationSide) {
+            const opening = new THREE.Mesh(
+              new THREE.BoxGeometry(doorW - 0.02, doorH - 0.02, 0.006),
+              trainMats.cabinInterior
+            );
+            opening.position.set(dx, doorCenterY, sideSign * (carW * 0.5 + 0.011));
+            car.add(opening);
+          }
+
+          // Left & right sliding door leaves
+          const leftLeaf = buildDoorLeaf(leafW, doorH, sideSign);
+          leftLeaf.position.set(dx - closedLeafOffsetX, doorCenterY, doorZ);
+          car.add(leftLeaf);
+
+          const rightLeaf = buildDoorLeaf(leafW, doorH, sideSign);
+          rightLeaf.position.set(dx + closedLeafOffsetX, doorCenterY, doorZ);
+          car.add(rightLeaf);
+
+          // Thin center rubber seam on each leaf's meeting edge
+          const seamGeo = new THREE.BoxGeometry(0.01, doorH, 0.004);
+          const leftSeam = new THREE.Mesh(seamGeo, trainMats.chassisDark);
+          leftSeam.position.set(leafW * 0.5 - 0.004, 0, sideSign * 0.008);
+          leftLeaf.add(leftSeam);
+
+          const rightSeam = new THREE.Mesh(seamGeo, trainMats.chassisDark);
+          rightSeam.position.set(-leafW * 0.5 + 0.004, 0, sideSign * 0.008);
+          rightLeaf.add(rightSeam);
+
+          if (isStationSide) {
+            stationSideDoors.push({
+              leftLeaf,
+              rightLeaf,
+              baseLeftX: dx - closedLeafOffsetX,
+              baseRightX: dx + closedLeafOffsetX,
+              slideDist
+            });
+          }
+        });
+      });
+
+      // Front/rear windshield windows
+      const frontWin = new THREE.Mesh(new THREE.BoxGeometry(carLen + 0.02, 0.26, 0.62), trainMats.windowGlass);
+      frontWin.position.set(0, 0.76, 0);
+      car.add(frontWin);
+
+      // Roof & AC units
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(carLen - 0.12, 0.08, carW - 0.14), trainMats.roofGrey);
+      roof.position.set(0, 0.22 + carH + 0.04, 0);
+      car.add(roof);
+
+      [-0.65, 0.55].forEach((acx) => {
+        const ac = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.48), trainMats.roofGrey);
+        ac.position.set(acx, 0.22 + carH + 0.09, 0);
+        car.add(ac);
+      });
+
+      // Diamond Pantograph on lead/motor car
+      if (hasPantograph) {
+        const panto = new THREE.Group();
+        panto.position.set(-0.05, 0.22 + carH + 0.08, 0);
+        const armGeo = new THREE.BoxGeometry(0.42, 0.025, 0.34);
+        const lowerL = new THREE.Mesh(armGeo, trainMats.roofGrey);
+        lowerL.position.set(-0.1, 0.12, 0);
+        lowerL.rotation.z = 0.55;
+        const lowerR = new THREE.Mesh(armGeo, trainMats.roofGrey);
+        lowerR.position.set(0.1, 0.12, 0);
+        lowerR.rotation.z = -0.55;
+        const upperL = new THREE.Mesh(armGeo, trainMats.roofGrey);
+        upperL.position.set(-0.1, 0.32, 0);
+        upperL.rotation.z = -0.55;
+        const upperR = new THREE.Mesh(armGeo, trainMats.roofGrey);
+        upperR.position.set(0.1, 0.32, 0);
+        upperR.rotation.z = 0.55;
+        const collector = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.54), trainMats.chassisDark);
+        collector.position.set(0, 0.44, 0);
+        panto.add(lowerL, lowerR, upperL, upperR, collector);
+        car.add(panto);
+      }
+
+      return car;
+    }
+
+    const car1 = buildTrainCar(1.56, true);
+    const car2 = buildTrainCar(-1.56, false);
+    // Coupler bellows between the two cars
+    const bellows = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.74, 0.62), trainMats.chassisDark);
+    bellows.position.set(0, 0.62, 0);
+
+    // Front headlights on car1 (+X end)
+    [-0.24, 0.24].forEach((hz) => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.11), trainMats.headlight);
+      hl.position.set(3.03, 0.46, hz);
+      trainGroup.add(hl);
+    });
+
+    // Headlight glow sprites & spot/point light for Night Mode
+    const trainHeadlightGlows = [];
+    [-0.24, 0.24].forEach((hz) => {
+      const spMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xfff3b8,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(spMat);
+      sp.position.set(3.1, 0.46, hz);
+      sp.scale.set(0.95, 0.95, 1);
+      trainGroup.add(sp);
+      trainHeadlightGlows.push(spMat);
+    });
+    const trainHeadLight = new THREE.PointLight(0xfff0b3, 0, 6.5, 1.5);
+    trainHeadLight.position.set(3.5, 0.65, 0);
+    trainGroup.add(trainHeadLight);
+
+    trainGroup.add(car1, car2, bellows);
+
+    // =========================================================================
+    // 8. ~460 INSTANCED SAKURA PETALS DRIFTING IN THE WIND
+    // =========================================================================
+    const PETAL_COUNT = 460;
+    const petalGeo = new THREE.PlaneGeometry(0.085, 0.055);
+    const petalMat = new THREE.MeshBasicMaterial({
+      color: 0xffb8d2,
+      side: THREE.DoubleSide
+    });
+    const petalMesh = new THREE.InstancedMesh(petalGeo, petalMat, PETAL_COUNT);
+    petalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(petalMesh);
+
+    const petalData = [];
+    for (let i = 0; i < PETAL_COUNT; i++) {
+      petalData.push({
+        x: randRange(-10.5, 10.5),
+        y: randRange(0.2, 6.8),
+        z: randRange(-5.8, 5.8),
+        vx: randRange(0.45, 1.05),
+        vy: randRange(0.32, 0.68),
+        vz: randRange(-0.25, 0.35),
+        phase: randRange(0, Math.PI * 2),
+        rotSpeedX: randRange(1.2, 3.2),
+        rotSpeedY: randRange(1.0, 2.8),
+        scale: randRange(0.7, 1.35)
+      });
+    }
+
+    function updatePetals(elapsed, dt) {
+      const dummy = new THREE.Object3D();
+      const motionFactor = prefersReducedMotion ? 0.15 : 1.0;
+      for (let i = 0; i < PETAL_COUNT; i++) {
+        const p = petalData[i];
+        p.x += p.vx * dt * motionFactor;
+        p.y -= p.vy * dt * motionFactor;
+        p.z += (p.vz + Math.sin(elapsed * 1.4 + p.phase) * 0.22) * dt * motionFactor;
+
+        if (p.y < 0.08) {
+          p.y = randRange(5.2, 7.0);
+          p.x = randRange(-10.5, 8.5);
+          p.z = randRange(-5.5, 5.5);
+        }
+        if (p.x > 11.0) p.x = -11.0;
+        if (p.z > 6.0) p.z = -6.0;
+        if (p.z < -6.0) p.z = 6.0;
+
+        dummy.position.set(
+          p.x + Math.sin(elapsed * 2.1 + p.phase) * 0.08,
+          p.y,
+          p.z
+        );
+        dummy.rotation.set(
+          elapsed * p.rotSpeedX * motionFactor + p.phase,
+          elapsed * p.rotSpeedY * motionFactor,
+          Math.sin(elapsed + p.phase) * 0.6
+        );
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        petalMesh.setMatrixAt(i, dummy.matrix);
+      }
+      petalMesh.instanceMatrix.needsUpdate = true;
+    }
+    updatePetals(0, 0.016);
+
+    // =========================================================================
+    // 9. NIGHT SKY STARFIELD
+    // =========================================================================
+    const starCount = 260;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = randRange(0, Math.PI * 2);
+      const phi = randRange(0.08, Math.PI * 0.46);
+      const r = randRange(48, 72);
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.cos(phi);
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.36,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
+    // =========================================================================
+    // 10. LIGHTING (DAY / NIGHT)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xfff7eb, 0x709775, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff4d6, 1.45);
+    dirLight.position.set(11, 18, 12);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 42;
+    const d = 12.5;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0006;
+    scene.add(dirLight);
+
+    // =========================================================================
+    // 11. TRAIN & LEVEL CROSSING TIMELINE (30s CYCLE)
+    // =========================================================================
+    // Cycle duration: 30.0s
+    // 0.0 -> 3.0s:   Quiet countryside, train hidden inside west tunnel (x = -12.0)
+    // 2.5 -> 23.6s:  Level crossing lights blink alternately & barrier arms lower
+    // 4.0 -> 10.5s:  Train emerges from west tunnel (-12.0) and smoothly decelerates into Harukaze platform (x = -2.0)
+    // 10.5 -> 15.0s: Train stops at platform (x = -2.0):
+    //                10.7 -> 11.4s: Station-side (-Z) front/rear doors slide open left & right
+    //                11.4 -> 13.4s: Doors remain open for 2.0 seconds
+    //                13.4 -> 14.1s: Doors slide closed
+    // 15.0 -> 22.5s: Train accelerates from platform (-2.0), crosses level crossing (x = 3.2), and enters east tunnel (x = +12.0)
+    // 22.0 -> 23.6s: Barrier arms rise, lights stop blinking
+    // 23.6 -> 30.0s: Quiet spring breeze before next cycle
+    const CYCLE_DURATION = 30.0;
+    let cycleTime = 3.2; // Start right as the train is about to emerge on load!
+
+    function smoothstep(edge0, edge1, x) {
+      const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function easeInQuad(t) {
+      return t * t;
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function updateTrainAndCrossing(t, elapsed) {
+      // 1. Train Position along X
+      let trainX = -12.2;
+      if (t >= 4.0 && t < 10.5) {
+        const u = (t - 4.0) / 6.5;
+        trainX = THREE.MathUtils.lerp(-12.2, -2.0, easeOutCubic(u));
+      } else if (t >= 10.5 && t < 15.0) {
+        trainX = -2.0;
+      } else if (t >= 15.0 && t < 22.5) {
+        const u = (t - 15.0) / 7.5;
+        trainX = THREE.MathUtils.lerp(-2.0, 12.2, easeInQuad(u));
+      } else {
+        trainX = -12.2;
+      }
+      trainGroup.position.x = trainX;
+      trainGroup.visible = trainX > -12.0 && trainX < 12.0;
+
+      // 1b. Station-Side (-Z) Front & Rear Sliding Doors (open -> hold 2s -> close)
+      let doorOpenFactor = 0.0;
+      if (t >= 10.7 && t < 11.4) {
+        doorOpenFactor = smoothstep(10.7, 11.4, t);
+      } else if (t >= 11.4 && t < 13.4) {
+        doorOpenFactor = 1.0;
+      } else if (t >= 13.4 && t < 14.1) {
+        doorOpenFactor = 1.0 - smoothstep(13.4, 14.1, t);
+      }
+      stationSideDoors.forEach((door) => {
+        const offset = door.slideDist * doorOpenFactor;
+        door.leftLeaf.position.x = door.baseLeftX - offset;
+        door.rightLeaf.position.x = door.baseRightX + offset;
+      });
+
+      // 2. Level Crossing Arms & Alternating Flashing Lamps
+      // Active window: t in [2.5, 23.6]
+      let armClosedFactor = 0.0;
+      if (t >= 2.5 && t < 4.2) {
+        armClosedFactor = smoothstep(2.5, 4.2, t);
+      } else if (t >= 4.2 && t < 22.0) {
+        armClosedFactor = 1.0;
+      } else if (t >= 22.0 && t < 23.6) {
+        armClosedFactor = 1.0 - smoothstep(22.0, 23.6, t);
+      }
+
+      // Open angle: ~78 deg upright; Closed angle: 0 deg horizontal
+      const openAngle = 1.36;
+      const currentAngle = (1.0 - armClosedFactor) * openAngle;
+      crossingArms.forEach((arm) => {
+        arm.group.rotation.z = arm.dir * currentAngle;
+      });
+
+      // Alternating red crossing flashers active when t in [2.0, 23.4]
+      const crossingActive = t >= 2.0 && t <= 23.4;
+      const activePhase = Math.floor(elapsed * 3.4) % 2;
+      crossingLampMeshes.forEach((lamp) => {
+        const isLit = crossingActive && (prefersReducedMotion ? true : lamp.phase === activePhase);
+        lamp.mat.emissiveIntensity = isLit ? (isNight ? 2.4 : 1.6) : 0.0;
+        lamp.spriteMat.opacity = isLit ? (isNight ? 0.95 : 0.55) : 0.0;
+      });
+    }
+
+    // =========================================================================
+    // 12. UI CONTROLS (DAY / NIGHT, ORBIT ON/OFF, CALL TRAIN)
+    // =========================================================================
+    let isNight = false;
+    let isOrbiting = !prefersReducedMotion;
+
+    const btnMode = document.getElementById('btn-mode');
+    const modeIcon = document.getElementById('mode-icon');
+    const modeLabel = document.getElementById('mode-label');
+    const btnOrbit = document.getElementById('btn-orbit');
+    const orbitLabel = document.getElementById('orbit-label');
+    const btnTrain = document.getElementById('btn-train');
+
+    function applyDayNightState() {
+      document.body.classList.toggle('night', isNight);
+      modeIcon.textContent = isNight ? '🌙' : '☀️';
+      modeLabel.textContent = isNight ? 'Night' : 'Day';
+      btnMode.classList.toggle('active', isNight);
+
+      if (isNight) {
+        hemiLight.color.setHex(0x2b3d66);
+        hemiLight.groundColor.setHex(0x141b2d);
+        hemiLight.intensity = 0.52;
+
+        dirLight.color.setHex(0x6b8cff);
+        dirLight.intensity = 0.42;
+
+        materials.windowLit.color.setHex(0xffe49e);
+        materials.windowLit.emissive.setHex(0xffb74d);
+        materials.windowLit.emissiveIntensity = 1.15;
+
+        trainMats.windowGlass.color.setHex(0xffe9ad);
+        trainMats.windowGlass.emissive.setHex(0xffc266);
+        trainMats.windowGlass.emissiveIntensity = 1.1;
+
+        trainMats.cabinInterior.color.setHex(0xffe49e);
+        trainMats.cabinInterior.emissive.setHex(0xffb74d);
+        trainMats.cabinInterior.emissiveIntensity = 1.05;
+
+        materials.lampBulb.emissiveIntensity = 1.6;
+        trainMats.headlight.emissiveIntensity = 2.0;
+        trainHeadLight.intensity = 2.2;
+
+        nightLampLights.forEach((l) => { l.intensity = 1.65; });
+        nightGlowSprites.forEach((s) => { s.opacity = 0.85; });
+        trainHeadlightGlows.forEach((s) => { s.opacity = 0.9; });
+        starMat.opacity = 0.88;
+        petalMat.color.setHex(0xd889b8);
+      } else {
+        hemiLight.color.setHex(0xfff7eb);
+        hemiLight.groundColor.setHex(0x709775);
+        hemiLight.intensity = 0.95;
+
+        dirLight.color.setHex(0xfff4d6);
+        dirLight.intensity = 1.45;
+
+        materials.windowLit.color.setHex(0x3a4e68);
+        materials.windowLit.emissive.setHex(0x000000);
+        materials.windowLit.emissiveIntensity = 0.0;
+
+        trainMats.windowGlass.color.setHex(0x3a536b);
+        trainMats.windowGlass.emissive.setHex(0x000000);
+        trainMats.windowGlass.emissiveIntensity = 0.0;
+
+        trainMats.cabinInterior.color.setHex(0x1b2430);
+        trainMats.cabinInterior.emissive.setHex(0x000000);
+        trainMats.cabinInterior.emissiveIntensity = 0.0;
+
+        materials.lampBulb.emissiveIntensity = 0.25;
+        trainMats.headlight.emissiveIntensity = 0.5;
+        trainHeadLight.intensity = 0.0;
+
+        nightLampLights.forEach((l) => { l.intensity = 0.0; });
+        nightGlowSprites.forEach((s) => { s.opacity = 0.0; });
+        trainHeadlightGlows.forEach((s) => { s.opacity = 0.0; });
+        starMat.opacity = 0.0;
+        petalMat.color.setHex(0xffb8d2);
+      }
+    }
+
+    function updateOrbitState() {
+      controls.autoRotate = isOrbiting;
+      btnOrbit.classList.toggle('active', isOrbiting);
+      orbitLabel.textContent = isOrbiting ? 'Orbit: On' : 'Orbit: Off';
+    }
+    updateOrbitState();
+
+    btnMode.addEventListener('click', () => {
+      isNight = !isNight;
+      applyDayNightState();
+    });
+
+    btnOrbit.addEventListener('click', () => {
+      isOrbiting = !isOrbiting;
+      updateOrbitState();
+    });
+
+    btnTrain.addEventListener('click', () => {
+      // If train is currently stopped at platform, depart immediately; otherwise call next train from tunnel
+      if (cycleTime >= 10.2 && cycleTime < 14.8) {
+        cycleTime = 14.9;
+      } else if (cycleTime < 2.5 || cycleTime > 22.0) {
+        cycleTime = 2.6;
+      } else {
+        cycleTime = 3.8;
+      }
+    });
+
+    reducedMotionQuery.addEventListener('change', (e) => {
+      prefersReducedMotion = e.matches;
+      if (prefersReducedMotion) {
+        isOrbiting = false;
+        updateOrbitState();
+      }
+    });
+
+    // Responsive camera distance adjustment for phone widths
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      // Slightly wider FOV on narrow portrait screens so the full diorama fits comfortably
+      camera.fov = w < 600 ? 46 : 36;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      effect.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+    handleResize();
+
+    // =========================================================================
+    // 13. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const elapsed = clock.getElapsedTime();
+
+      cycleTime = (cycleTime + dt) % CYCLE_DURATION;
+
+      updateTrainAndCrossing(cycleTime, elapsed);
+      updatePetals(elapsed, dt);
+
+      controls.update();
+      effect.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
