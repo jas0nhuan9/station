@@ -66,7 +66,7 @@ flowchart TB
 | 4 | 著色表與程序化貼圖 | `createToonGradientMap`, `createGrassTopTexture`, `createRoadTexture`, `createStationBuildingSignTexture`, `createStationNameBoardTexture`, `createClockTexture`, `createGlowTexture` | 產生 3 階 `DataTexture` 卡通階調，以及 6 張 Canvas 2D 紋理（草地／落櫻、道路與 `止まれ`、春風駅招牌、月台站名牌、類比時鐘、夜間光暈）。 |
 | 5 | 材質庫與幾何分桶 | `makeToonMat`, `materials`, `geoBuckets`, `addPart` | 管理靜態場景的 `MeshToonMaterial` 與 `MeshBasicMaterial`；`addPart()` 將基本幾何體套用轉換矩陣並正規化為非索引幾何後推入對應材質桶。 |
 | 6 | 靜態場景建構器 | `buildTunnelHill`, `buildBench`, `buildCrossingAssembly`, `addSaggingWire`, `buildLampPost`, `buildVillageHouse`, `buildCherryTree`, `staticRoot` | 建構 6.1–6.10 所有靜態設施並於 6.11 透過 `BufferGeometryUtils.mergeGeometries` 合併；同時產出需動態更新的平交道組件（`crossingArms`, `crossingLampMeshes`）與夜間燈具（`nightLampLights`, `nightGlowSprites`）。 |
-| 7 | 雙節通勤列車 | `trainClippingPlanes`, `trainMats`, `buildDoorLeaf`, `buildTrainCar`, `stationSideDoors`, `trainGroup` | 建構兩節車廂與連接風擋，透過 `x = ±7.82` 雙裁切平面隱藏隧道內車體；每節車廂前後兩側建構雙開拉門，並將靠站側（`-Z`）門組註冊至 `stationSideDoors` 與配置車廂內部開口材質 `cabinInterior`。 |
+| 7 | 雙節通勤列車 | `trainClippingPlanes`, `trainMats`, `buildDoorLeaf`, `buildTrainCar`, `stationSideDoors`, `trainGroup` | 建構兩節車廂與連接風擋，透過 `x = ±7.82` 雙裁切平面隱藏隧道內車體；靠站側（`-Z`）採用內縮車體核心（`pocketDepth = 0.06`）與外牆門洞夾層（戶袋）結構，讓前後雙開拉門滑入車廂壁內，並將門組註冊至 `stationSideDoors` 與配置車廂內部開口材質 `cabinInterior`。 |
 | 8 | 櫻花花瓣粒子系統 | `petalMesh`, `petalData`, `updatePetals` | 以 `InstancedMesh` 管理 460 片花瓣的位置、風速、正弦擺動與旋轉矩陣，落地後循環重生。 |
 | 9 | 夜間星空 | `starField`, `starMat` | 以球座標隨機分布 260 顆星點，日夜切換時調整透明度。 |
 | 10 | 場景光源 | `hemiLight`, `dirLight` | 配置半球環境光與投射 2048×2048 陰影的主方向光。 |

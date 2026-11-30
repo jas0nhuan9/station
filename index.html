@@ -1355,7 +1355,7 @@
 
     function buildDoorLeaf(leafW, doorH, sideSign) {
       const leaf = new THREE.Group();
-      const leafThick = 0.012;
+      const leafThick = 0.014;
       const panel = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH, leafThick), trainMats.doorPanel);
       leaf.add(panel);
 
@@ -1379,6 +1379,8 @@
       const carLen = 2.95;
       const carH = 0.88;
       const carW = 0.84;
+      const halfLen = carLen * 0.5;
+      const halfW = carW * 0.5;
 
       // Bogies / wheels
       [-0.92, 0.92].forEach((bx) => {
@@ -1392,24 +1394,74 @@
       chassis.position.set(0, 0.18, 0);
       car.add(chassis);
 
-      // Main white body shell
-      const body = new THREE.Mesh(new THREE.BoxGeometry(carLen, carH, carW), trainMats.bodyWhite);
-      body.position.set(0, 0.22 + carH * 0.5, 0);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      car.add(body);
+      // Door geometry constants (front & rear doors at x = ±0.88)
+      const doorPositionsX = [-0.88, 0.88];
+      const doorW = 0.42;
+      const doorH = 0.68;
+      const doorCenterY = 0.59; // spans y in [0.25, 0.93]
+      const leafW = doorW * 0.5 - 0.005;
+      const closedLeafOffsetX = leafW * 0.5 + 0.005;
+      const slideDist = 0.19;
 
-      // Signature spring pink stripe
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(carLen + 0.015, 0.16, carW + 0.015), trainMats.stripePink);
-      stripe.position.set(0, 0.46, 0);
+      // Main white body core: recessed by 0.06 on the station side (-Z) to form an internal door pocket
+      const pocketDepth = 0.06;
+      const coreDepth = carW - pocketDepth; // z in [-0.36, +0.42]
+      const coreCenterZ = pocketDepth * 0.5;
+      const bodyCore = new THREE.Mesh(new THREE.BoxGeometry(carLen, carH, coreDepth), trainMats.bodyWhite);
+      bodyCore.position.set(0, 0.22 + carH * 0.5, coreCenterZ);
+      bodyCore.castShadow = true;
+      bodyCore.receiveShadow = true;
+      car.add(bodyCore);
+
+      // Station-side (-Z) outer wall skin with real doorway cutouts so sliding doors retract inside the car
+      const outerWallT = 0.018;
+      const outerWallZ = -halfW + outerWallT * 0.5; // spans z in [-0.420, -0.402]
+      const wallPillars = [
+        { x0: -halfLen, x1: -0.88 - doorW * 0.5 },         // rear pillar
+        { x0: -0.88 + doorW * 0.5, x1: 0.88 - doorW * 0.5 }, // center wall
+        { x0: 0.88 + doorW * 0.5, x1: halfLen }            // front pillar
+      ];
+
+      // Top lintel (above doorways: y in [0.93, 1.10]) & bottom threshold (y in [0.22, 0.25])
+      const topLintel = new THREE.Mesh(new THREE.BoxGeometry(carLen, 0.17, outerWallT), trainMats.bodyWhite);
+      topLintel.position.set(0, 1.015, outerWallZ);
+      topLintel.castShadow = true;
+      topLintel.receiveShadow = true;
+      car.add(topLintel);
+
+      const botSill = new THREE.Mesh(new THREE.BoxGeometry(carLen, 0.03, outerWallT), trainMats.bodyWhite);
+      botSill.position.set(0, 0.235, outerWallZ);
+      car.add(botSill);
+
+      // Vertical outer wall sections & matching -Z pink stripe segments (leaving doorways open)
+      wallPillars.forEach(({ x0, x1 }) => {
+        const w = x1 - x0;
+        const cx = (x0 + x1) * 0.5;
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(w, doorH, outerWallT), trainMats.bodyWhite);
+        pillar.position.set(cx, doorCenterY, outerWallZ);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        car.add(pillar);
+
+        const segStripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.004, 0.16, 0.01), trainMats.stripePink);
+        segStripe.position.set(cx, 0.46, -halfW - 0.003);
+        car.add(segStripe);
+      });
+
+      // Signature spring pink stripe around core (+Z side and front/rear ends; stays behind -Z cabinInterior)
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(carLen + 0.015, 0.16, coreDepth + 0.006),
+        trainMats.stripePink
+      );
+      stripe.position.set(0, 0.46, coreCenterZ + 0.0045);
       car.add(stripe);
 
-      // Upper accent pink ribbon
+      // Upper accent pink ribbon (above doorway height, wraps full car)
       const ribbon = new THREE.Mesh(new THREE.BoxGeometry(carLen + 0.012, 0.05, carW + 0.012), trainMats.stripePink);
       ribbon.position.set(0, 0.98, 0);
       car.add(ribbon);
 
-      // Side windows (center pair + small front/rear end windows, leaving clear pockets for front/rear doors)
+      // Side windows (center pair + small front/rear end windows, clear of door pockets)
       [
         { x: -1.36, w: 0.15 },
         { x: -0.24, w: 0.38 },
@@ -1421,27 +1473,21 @@
         car.add(win);
       });
 
-      // Front & rear passenger sliding doors on both sides (station side is -Z)
-      const doorPositionsX = [-0.88, 0.88];
-      const doorW = 0.42;
-      const doorH = 0.68;
-      const doorCenterY = 0.59;
-      const leafW = doorW * 0.5 - 0.005;
-      const closedLeafOffsetX = leafW * 0.5 + 0.005;
-      const slideDist = 0.18;
-
+      // Front & rear passenger sliding doors on both sides
+      // Station side (-Z): recessed inside the car wall pocket (z = -0.386), sliding behind the outer wall
+      // Non-station side (+Z): closed exterior doors for visual symmetry
       doorPositionsX.forEach((dx) => {
         [-1, 1].forEach((sideSign) => {
           const isStationSide = sideSign === -1;
-          const doorZ = sideSign * (carW * 0.5 + 0.02);
+          const doorZ = isStationSide ? (-halfW + outerWallT + 0.016) : (halfW + 0.012);
 
-          // Dark/lit doorway opening behind the sliding leaves on the station side
+          // Dark/lit cabin interior backing inside the recessed station-side doorway
           if (isStationSide) {
             const opening = new THREE.Mesh(
-              new THREE.BoxGeometry(doorW - 0.02, doorH - 0.02, 0.006),
+              new THREE.BoxGeometry(doorW + 0.02, doorH + 0.01, 0.008),
               trainMats.cabinInterior
             );
-            opening.position.set(dx, doorCenterY, sideSign * (carW * 0.5 + 0.011));
+            opening.position.set(dx, doorCenterY, -halfW + pocketDepth - 0.005);
             car.add(opening);
           }
 
@@ -1457,11 +1503,11 @@
           // Thin center rubber seam on each leaf's meeting edge
           const seamGeo = new THREE.BoxGeometry(0.01, doorH, 0.004);
           const leftSeam = new THREE.Mesh(seamGeo, trainMats.chassisDark);
-          leftSeam.position.set(leafW * 0.5 - 0.004, 0, sideSign * 0.008);
+          leftSeam.position.set(leafW * 0.5 - 0.004, 0, sideSign * 0.009);
           leftLeaf.add(leftSeam);
 
           const rightSeam = new THREE.Mesh(seamGeo, trainMats.chassisDark);
-          rightSeam.position.set(-leafW * 0.5 + 0.004, 0, sideSign * 0.008);
+          rightSeam.position.set(-leafW * 0.5 + 0.004, 0, sideSign * 0.009);
           rightLeaf.add(rightSeam);
 
           if (isStationSide) {
